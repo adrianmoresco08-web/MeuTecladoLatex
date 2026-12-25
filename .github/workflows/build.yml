@@ -1,0 +1,212 @@
+name: Gerar Teclado LaTeX
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Criar estrutura e codigos do Android
+        run: |
+          mkdir -p app/src/main/java/com/app/teclado
+          mkdir -p app/src/main/res/xml
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "TecladoLatex"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.5.0' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'com.app.teclado'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.app.teclado"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.13.1'
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://android.com">
+              <application android:label="Teclado LaTeX" android:theme="@android:style/Theme.DeviceDefault">
+                  <service
+                      android:name=".TecladoService"
+                      android:label="Teclado LaTeX"
+                      android:permission="android.permission.BIND_INPUT_METHOD"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.view.InputMethod" />
+                      </intent-filter>
+                      <meta-data android:name="android.view.im" android:resource="@xml/method" />
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/xml/method.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <input-method xmlns:android="http://android.com">
+              <subtype android:label="Teclado LaTeX" android:imeSubtypeLocale="pt_BR" android:imeSubtypeMode="keyboard" />
+          </input-method>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/app/teclado/TecladoService.kt
+          package com.app.teclado
+
+          import android.graphics.Color
+          import android.inputmethodservice.InputMethodService
+          import android.view.Gravity
+          import android.view.KeyEvent
+          import android.view.View
+          import android.widget.Button
+          import android.widget.GridLayout
+          import android.widget.LinearLayout
+
+          class TecladoService : InputMethodService() {
+              private var modoLatex = false
+
+              override fun onCreateInputView(): View {
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(Color.parseColor("#1E1E1E"))
+                      setPadding(8, 12, 8, 12)
+                  }
+
+                  val topo = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+
+                  val btnModo = Button(this).apply {
+                      text = "Modo: Símbolo"
+                      setTextColor(Color.WHITE)
+                      setBackgroundColor(Color.parseColor("#333333"))
+                      setOnClickListener {
+                          modoLatex = !modoLatex
+                          text = if (modoLatex) "Modo: LaTeX" else "Modo: Símbolo"
+                      }
+                  }
+
+                  val btnEspaco = Button(this).apply {
+                      text = "Espaço"
+                      setTextColor(Color.WHITE)
+                      setBackgroundColor(Color.parseColor("#333333"))
+                      setOnClickListener { currentInputConnection?.commitText(" ", 1) }
+                  }
+
+                  val btnApagar = Button(this).apply {
+                      text = "⌫"
+                      setTextColor(Color.WHITE)
+                      setBackgroundColor(Color.parseColor("#552222"))
+                      setOnClickListener {
+                          currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+                      }
+                  }
+
+                  topo.addView(btnModo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f))
+                  topo.addView(btnEspaco, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.5f))
+                  topo.addView(btnApagar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                  root.addView(topo)
+
+                  val grade = GridLayout(this).apply { columnCount = 6 }
+                  val teclas = listOf(
+                      "∤" to "\\nmid ", "∣" to "\\mid ", "≮" to "\\nless ", "≯" to "\\ngtr ", "≰" to "\\nleq ", "≱" to "\\ngeq ",
+                      "≤" to "\\leq ", "≥" to "\\geq ", "≠" to "\\neq ", "≈" to "\\approx ", "√" to "\\sqrt{}", "∞" to "\\infty ",
+                      "⟨" to "\\langle ", "⟩" to "\\rangle ", "‹" to "‹", "›" to "›", "∈" to "\\in ", "∉" to "\\notin ",
+                      "⊂" to "\\subset ", "⊄" to "\\not\\subset ", "∪" to "\\cup ", "∩" to "\\cap ", "∅" to "\\emptyset ", "π" to "\\pi ",
+                      "α" to "\\alpha ", "β" to "\\beta ", "θ" to "\\theta ", "Δ" to "\\Delta ", "∑" to "\\sum ", "∫" to "\\int ",
+                      "²" to "^2", "³" to "^3", "ⁿ" to "^n", "½" to "\\frac{1}{2}", "±" to "\\pm ", "×" to "\\times "
+                  )
+
+                  for ((simbolo, latex) in teclas) {
+                      val b = Button(this).apply {
+                          text = simbolo
+                          textSize = 18f
+                          setTextColor(Color.WHITE)
+                          setBackgroundColor(Color.parseColor("#2C2C2C"))
+                          setOnClickListener {
+                              currentInputConnection?.commitText(if (modoLatex) latex else simbolo, 1)
+                          }
+                      }
+                      val p = GridLayout.LayoutParams().apply {
+                          width = 0
+                          height = LinearLayout.LayoutParams.WRAP_CONTENT
+                          columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                          setMargins(4, 4, 4, 4)
+                      }
+                      grade.addView(b, p)
+                  }
+                  root.addView(grade)
+                  return root
+              }
+          }
+          EOF
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Gerar APK e AAB
+        run: gradle assembleDebug bundleDebug
+
+      - name: Enviar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TecladoLatex-APK
+          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Enviar AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: TecladoLatex-AAB
+          path: app/build/outputs/bundle/debug/*.aab
